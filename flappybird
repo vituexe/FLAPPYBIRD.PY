@@ -1,0 +1,207 @@
+import pygame
+import os 
+
+# Initialize Pygame
+pygame.init()
+
+# Set up the display
+horizontal_resolution = 800
+vertical_resolution = 600
+screen = pygame.display.set_mode((horizontal_resolution, vertical_resolution))
+
+# Set up the clock and font
+clock = pygame.time.Clock()
+pontos = 0
+font = pygame.font.Font(None, 36)
+
+textoinicio = font.render(f"aperte ESPAÇO para começar", True, (255, 255, 255))
+
+#colors
+yellow = (255, 255, 0)
+green = (0, 255, 0)
+blue = (0, 0, 255)
+
+# Load images
+
+
+
+
+def desenha_passaro(tela, x, y, vel):
+    # vel negativa = subindo, positiva = caindo
+    angulo = max(-30, min(vel * 3, 90)) # calcula inclinação
+    
+    passaro_surf = pygame.Surface((50, 35), pygame.SRCALPHA)
+    pygame.draw.ellipse(passaro_surf, yellow, (0, 0, 40, 30))
+    pygame.draw.polygon(passaro_surf, (255, 100, 0), [(40, 15), (50, 18), (40, 22)])
+    pygame.draw.circle(passaro_surf, (0,0,0), (30, 10), 5)
+    
+    passaro_rot = pygame.transform.rotate(passaro_surf, -angulo)
+    tela.blit(passaro_rot, (x, y))
+
+
+#rects
+cano_rect = []
+import random
+#bird
+velocidade_de_queda = 3
+
+gravidade = 0.5
+
+pos_y = 240
+bird_rect = pygame.Rect(100, pos_y , 50, 50)
+
+def update_bird():
+    global pos_y, velocidade_de_queda, velocidade_de_subida, bird_rect
+
+    velocidade_de_queda += gravidade
+    
+    pos_y += velocidade_de_queda 
+
+    if pos_y < 0:
+        pos_y = 0
+        velocidade_de_queda = 0
+
+    if pos_y > vertical_resolution - 30:
+        pos_y = vertical_resolution - 30
+        velocidade_de_queda = 0
+
+    if velocidade_de_queda > 10:
+        velocidade_de_queda = 10
+
+    
+   
+
+    # Update the bird's rectangle position
+    bird_rect.y = pos_y
+ 
+
+#JOGO
+flappy = True
+mostrar_texto_inicio = True
+jogo_pausado = True
+jogo_ativado = False
+fim_de_jogo = False
+vitoria = False
+ja_pontuou = [False, False, False]  # Lista para controlar se o jogador já pontuou para cada cano    
+
+# cria 3 canos já espaçados
+canos = [] 
+
+for i in range(3):
+    x = 800 + i * 300 
+    buraco_y = random.randint(100, 400)
+    cano_cima = pygame.Rect(x, 0, 60, buraco_y)
+    cano_baixo = pygame.Rect(x, buraco_y + 150, 60, 600)
+    canos.append([cano_cima, cano_baixo])
+
+
+# Cria isso FORA da função, no começo do arquivo com o pontos = 0
+
+ja_pontuou = [False, False, False]
+def desenha_canos(screen, canos):
+    global pontos, ja_pontuou,fim_de_jogo
+    
+    for i, par in enumerate(canos):
+        # 1. Move
+        par[0].x -= 3
+        par[1].x -= 3
+
+        # 2. Conta ponto (só uma vez aqui)
+        if par[0].x + par[0].width < 100 and not ja_pontuou[i]:
+            pontos += 1
+            ja_pontuou[i] = True
+            print(pontos) # pra testar
+
+        # 3. Desenha
+        pygame.draw.rect(screen, green, par[0])
+        pygame.draw.rect(screen, green, par[1])
+
+        # 4. Colisão
+        if par[0].colliderect(bird_rect) or par[1].colliderect(bird_rect):
+            print("colidiu")
+            fim_de_jogo = True
+
+        # 5. Reseta
+        if par[0].x < -60:
+            par[0].x = 800
+            par[1].x = 800
+            ja_pontuou[i] = False # libera o ponto de novo
+
+            buraco_novo = random.randint(100, 400)
+            par[0].height = buraco_novo
+            par[1].y = buraco_novo + 150
+            par[1].height = 600
+    
+
+# Main game loop
+
+while flappy:
+    screen.fill((0, 0, 200))
+    
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            exit()
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_SPACE:
+                velocidade_de_queda = -8
+                if jogo_pausado:
+                    jogo_pausado = False
+                    jogo_ativado = True
+                    mostrar_texto_inicio = False
+
+    if mostrar_texto_inicio:
+        screen.blit(textoinicio, (horizontal_resolution//2 - textoinicio.get_width()//2, vertical_resolution//2 - textoinicio.get_height()//2))
+    else:
+        if not fim_de_jogo:
+            text = font.render(f"pontos: {pontos}", True, (255, 255, 255))
+            screen.blit(text, (10, 10))
+            update_bird()
+            desenha_passaro(screen, 100, pos_y, velocidade_de_queda)
+            desenha_canos(screen, canos)
+        if pontos >= 100:
+            vitoria = True
+            flappy = False
+            
+        if fim_de_jogo:
+            text_fim = font.render(f"Fim de jogo! Pontos: {pontos}", True, (255, 255, 255))
+            screen.blit(text_fim, (horizontal_resolution//2 - text_fim.get_width()//2, vertical_resolution//2 - text_fim.get_height()//2))
+            pygame.display.flip()
+            pygame.time.wait(2000)  # Espera 2 segundos antes de reiniciar
+            pontos = 0
+            fim_de_jogo = not fim_de_jogo
+            pos_y = 240
+            velocidade_de_queda = 3
+            for i in range(3):
+                x = 800 + i * 300 
+                buraco_y = random.randint(100, 400)
+                canos[i][0].x = x
+                canos[i][0].height = buraco_y
+                canos[i][1].x = x
+                canos[i][1].y = buraco_y + 150
+                canos[i][1].height = 600
+                ja_pontuou[i] = False
+        
+    pygame.display.flip()
+    clock.tick(60)
+
+while vitoria:
+    screen.fill((0, 200, 0))
+    text_vitoria = font.render(f"Parabéns! Você venceu! Pontos: {pontos}", True, (255, 255, 255))
+    screen.blit(text_vitoria, (horizontal_resolution//2 - text_vitoria.get_width()//2, vertical_resolution//2 - text_vitoria.get_height()//2))
+    pygame.display.flip()
+    pygame.time.wait(5000)  # Espera 3 segundos antes de reiniciar
+    vitoria = False
+    pontos = 0
+    pos_y = 240
+    velocidade_de_queda = 3
+    for i in range(3):
+        x = 800 + i * 300 
+        buraco_y = random.randint(100, 400)
+        canos[i][0].x = x
+        canos[i][0].height = buraco_y
+        canos[i][1].x = x
+        canos[i][1].y = buraco_y + 150
+        canos[i][1].height = 600
+        ja_pontuou[i] = False
+
